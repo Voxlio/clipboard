@@ -38,29 +38,29 @@
 <body class="antialiased min-h-screen">
 
     <nav class="fixed top-0 w-full z-50 px-6 py-5 border-b border-white/[0.05] bg-[#080808]/80 backdrop-blur-md">
-        <div class="max-w-7xl mx-auto flex justify-between items-center">
-            <div class="flex items-center gap-6">
-                <a href="#" class="text-2xl font-bold tracking-tighter hover:text-[#95F651] transition-colors">.nebula</a>
+        <div class="max-w-7xl mx-auto flex justify-between items-center gap-4">
+            <div class="flex items-center gap-6 shrink-0">
+                <a href="#" class="text-xl sm:text-2xl font-bold tracking-tighter hover:text-[#95F651] transition-colors">.nebula</a>
                 <div class="hidden md:flex items-center gap-3 border-l border-white/10 pl-6">
                     <div id="auth-status" class="status-dot"></div>
                     <span class="text-[10px] uppercase tracking-[0.2em] text-white/40 font-bold">Synchronized</span>
                 </div>
             </div>
             
-            <div id="room-controls" class="flex gap-4">
-                <div class="relative group hidden sm:block">
-                    <input id="join-code-input" type="text" placeholder="FREQUENCY CODE" class="px-4 py-2 rounded-full text-[10px] font-exa tracking-widest w-40">
+            <div id="room-controls" class="flex items-center gap-2 sm:gap-4 flex-1 justify-end">
+                <div class="relative group flex items-center">
+                    <input id="join-code-input" type="text" placeholder="CODE" class="px-4 py-2 rounded-full text-[10px] font-exa tracking-widest w-24 sm:w-40 transition-all focus:w-32 sm:focus:w-48">
                     <button onclick="window.joinRoom()" class="absolute right-2 top-1/2 -translate-y-1/2 text-white/40 hover:text-[#95F651]">
                         <i data-lucide="arrow-right" class="w-4 h-4"></i>
                     </button>
                 </div>
-                <button onclick="window.createRoom()" class="orb-button px-5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider">New Session</button>
+                <button onclick="window.createRoom()" class="orb-button px-4 sm:px-5 py-2 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shrink-0">New Session</button>
             </div>
 
-            <div id="active-room-header" class="hidden flex items-center gap-6">
+            <div id="active-room-header" class="hidden flex items-center gap-4 sm:gap-6">
                 <div class="flex flex-col items-end">
                     <span class="text-[9px] text-white/40 uppercase tracking-[0.2em]">Frequency</span>
-                    <span id="display-room-code" class="font-exa text-sm tracking-widest text-[#95F651]"></span>
+                    <span id="display-room-code" class="font-exa text-xs sm:text-sm tracking-widest text-[#95F651]"></span>
                 </div>
                 <div class="flex gap-2">
                     <button onclick="window.copyInviteLink()" class="p-2 border border-white/10 rounded-full hover:bg-white hover:text-black transition-all">
@@ -75,13 +75,35 @@
     </nav>
 
     <main class="max-w-7xl mx-auto px-6 pt-32 pb-20">
-        <section id="lobby" class="py-20 text-center space-y-12">
+        <section id="lobby" class="py-12 sm:py-20 text-center space-y-12">
             <div class="space-y-6">
                 <div class="flex justify-center"><div class="status-dot active"></div></div>
-                <h1 class="text-6xl md:text-8xl font-medium leading-[1] tracking-tight">Real-time <br> <span class="text-gradient">clipboard protocol</span></h1>
-                <p class="text-white/40 max-w-lg mx-auto text-sm leading-relaxed">External Cloud Sync via ImgBB Enabled.</p>
+                <h1 class="text-5xl md:text-8xl font-medium leading-[1.1] tracking-tight">Real-time <br> <span class="text-gradient">clipboard protocol</span></h1>
+                <p class="text-white/40 max-w-lg mx-auto text-sm leading-relaxed px-4">Instant sync via ImgBB. Zero friction, total frequency control.</p>
             </div>
-            <button onclick="window.createRoom()" class="accent-button px-10 py-5 rounded-full font-bold uppercase text-xs tracking-widest">Initialize Frequency</button>
+            
+            <div class="flex flex-col items-center gap-8 max-w-md mx-auto">
+                <button onclick="window.createRoom()" class="accent-button w-full px-10 py-5 rounded-full font-bold uppercase text-xs tracking-widest">
+                    Initialize Frequency
+                </button>
+                
+                <div class="flex flex-col gap-4 w-full">
+                    <div class="flex items-center gap-2">
+                        <div class="h-[1px] bg-white/10 flex-1"></div>
+                        <span class="text-[9px] uppercase tracking-[0.3em] text-white/20">or</span>
+                        <div class="h-[1px] bg-white/10 flex-1"></div>
+                    </div>
+                    
+                    <div class="relative group">
+                        <input id="lobby-join-input" type="text" placeholder="ENTER FREQUENCY CODE" 
+                            class="w-full px-8 py-5 rounded-full text-center font-exa tracking-widest text-sm transition-all border-white/10">
+                        <button onclick="window.joinRoom(document.getElementById('lobby-join-input').value)" 
+                            class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full orb-button flex items-center justify-center">
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="room-dashboard" class="hidden grid lg:grid-cols-12 gap-16">
@@ -118,7 +140,6 @@
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
         import { getFirestore, doc, collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, deleteDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-        // Fallback for environment variables
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
             apiKey: "AIzaSyCpM1ZHF214qj3h90Zfkh8RViGl4O2m5aM",
             authDomain: "clipboard-714b7.firebaseapp.com",
@@ -137,7 +158,6 @@
         let unsubscribe = null;
         let currentUser = null;
 
-        // Clipboard helper for iframe environment
         window.copyToClipboard = (text) => {
             try {
                 const textArea = document.createElement("textarea");
@@ -174,10 +194,20 @@
         window.createRoom = () => window.joinRoom(Math.random().toString(36).substr(2, 6).toUpperCase());
 
         window.joinRoom = (code) => {
-            const inputVal = document.getElementById('join-code-input').value;
-            currentRoom = code || (inputVal ? inputVal.trim().toUpperCase() : null);
+            const navInput = document.getElementById('join-code-input');
+            const lobbyInput = document.getElementById('lobby-join-input');
             
-            if (!currentRoom) return showToast("INVALID CODE", "error");
+            const rawCode = code || 
+                           (navInput && navInput.value.trim()) || 
+                           (lobbyInput && lobbyInput.value.trim());
+
+            if (!rawCode) return showToast("INVALID CODE", "error");
+            
+            currentRoom = rawCode.toUpperCase();
+            
+            // Clear inputs
+            if(navInput) navInput.value = '';
+            if(lobbyInput) lobbyInput.value = '';
             
             document.getElementById('lobby').classList.add('hidden');
             document.getElementById('room-dashboard').classList.remove('hidden');
@@ -321,7 +351,6 @@
             authenticate(); 
             if (window.lucide) window.lucide.createIcons();
             
-            // Auto-join if URL param exists
             const urlParams = new URLSearchParams(window.location.search);
             const r = urlParams.get('r');
             if (r) {
