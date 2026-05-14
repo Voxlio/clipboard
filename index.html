@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula — Real-Time Creative Clipboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Lexend+Exa:wght@300;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #080808;
+            --accent-lime: #95F651;
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --border-color: rgba(255, 255, 255, 0.08);
+        }
+        body { background-color: var(--bg-color); color: white; font-family: 'Manrope', sans-serif; scroll-behavior: smooth; overflow-x: hidden; }
+        .font-exa { font-family: 'Lexend+Exa', sans-serif; }
+        .orb-button { border: 1px solid var(--border-color); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .orb-button:hover { background-color: white; color: black; transform: translateY(-2px); }
+        .accent-button { background-color: var(--accent-lime); color: black; transition: all 0.3s ease; }
+        .accent-button:hover { transform: scale(1.02); box-shadow: 0 0 20px rgba(149, 246, 81, 0.3); }
+        .status-dot { width: 8px; height: 8px; background-color: #71717a; border-radius: 50%; position: relative; transition: background-color 0.5s ease; }
+        .status-dot.active { background-color: var(--accent-lime); }
+        .status-dot.active::after { content: ''; position: absolute; inset: -4px; border: 1px solid var(--accent-lime); border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.5); opacity: 0; } }
+        .text-gradient { background: linear-gradient(180deg, #FFFFFF 0%, #777 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .project-card { position: sticky; top: 100px; margin-bottom: 2rem; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
+        input, textarea { background: rgba(255, 255, 255, 0.03) !important; border: 1px solid var(--border-color) !important; color: white !important; }
+        input:focus, textarea:focus { border-color: var(--accent-lime) !important; outline: none; }
+        
+        #toast-container { pointer-events: none; }
+        #toast-container > div { pointer-events: auto; }
+    </style>
+</head>
+<body class="antialiased min-h-screen">
+
+    <nav class="fixed top-0 w-full z-50 px-6 py-5 border-b border-white/[0.05] bg-[#080808]/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-6">
+                <a href="#" class="text-2xl font-bold tracking-tighter hover:text-[#95F651] transition-colors">.nebula</a>
+                <div class="hidden md:flex items-center gap-3 border-l border-white/10 pl-6">
+                    <div id="auth-status" class="status-dot"></div>
+                    <span class="text-[10px] uppercase tracking-[0.2em] text-white/40 font-bold">Synchronized</span>
+                </div>
+            </div>
+            
+            <div id="room-controls" class="flex gap-4">
+                <div class="relative group hidden sm:block">
+                    <input id="join-code-input" type="text" placeholder="FREQUENCY CODE" class="px-4 py-2 rounded-full text-[10px] font-exa tracking-widest w-40">
+                    <button onclick="window.joinRoom()" class="absolute right-2 top-1/2 -translate-y-1/2 text-white/40 hover:text-[#95F651]">
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <button onclick="window.createRoom()" class="orb-button px-5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider">New Session</button>
+            </div>
+
+            <div id="active-room-header" class="hidden flex items-center gap-6">
+                <div class="flex flex-col items-end">
+                    <span class="text-[9px] text-white/40 uppercase tracking-[0.2em]">Frequency</span>
+                    <span id="display-room-code" class="font-exa text-sm tracking-widest text-[#95F651]"></span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="window.copyInviteLink()" class="p-2 border border-white/10 rounded-full hover:bg-white hover:text-black transition-all">
+                        <i data-lucide="share" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="window.leaveRoom()" class="p-2 border border-white/10 rounded-full hover:bg-red-500 hover:text-white transition-all">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 pt-32 pb-20">
+        <section id="lobby" class="py-20 text-center space-y-12">
+            <div class="space-y-6">
+                <div class="flex justify-center"><div class="status-dot active"></div></div>
+                <h1 class="text-6xl md:text-8xl font-medium leading-[1] tracking-tight">Real-time <br> <span class="text-gradient">clipboard protocol</span></h1>
+                <p class="text-white/40 max-w-lg mx-auto text-sm leading-relaxed">External Cloud Sync via ImgBB Enabled.</p>
+            </div>
+            <button onclick="window.createRoom()" class="accent-button px-10 py-5 rounded-full font-bold uppercase text-xs tracking-widest">Initialize Frequency</button>
+        </section>
+
+        <section id="room-dashboard" class="hidden grid lg:grid-cols-12 gap-16">
+            <div class="lg:col-span-4 space-y-8">
+                <div class="space-y-4">
+                    <span class="text-[10px] uppercase tracking-[0.3em] text-[#95F651] font-bold block">.Broadcast</span>
+                    <div class="relative">
+                        <textarea id="text-input" rows="6" placeholder="DROP CONTENT HERE..." class="w-full p-6 rounded-[32px] text-sm leading-relaxed custom-scrollbar resize-none"></textarea>
+                        <button id="btn-broadcast" onclick="window.broadcastText()" class="absolute bottom-4 right-4 w-12 h-12 accent-button rounded-full flex items-center justify-center">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="drop-zone" class="group border border-dashed border-white/10 rounded-[32px] p-12 text-center hover:border-[#95F651]/50 transition-all cursor-pointer relative overflow-hidden">
+                    <div class="space-y-4">
+                        <div class="w-12 h-12 border border-white/10 rounded-full flex items-center justify-center mx-auto group-hover:bg-[#95F651] group-hover:text-black transition-all">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-white/40">Upload Asset</p>
+                    </div>
+                    <input type="file" id="file-input" class="absolute inset-0 opacity-0 cursor-pointer" accept="image/*">
+                </div>
+            </div>
+            <div class="lg:col-span-8">
+                <div id="content-feed" class="space-y-0"></div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast-container" class="fixed bottom-10 right-10 z-[100] flex flex-col gap-4"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, deleteDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+        // Fallback for environment variables
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyCpM1ZHF214qj3h90Zfkh8RViGl4O2m5aM",
+            authDomain: "clipboard-714b7.firebaseapp.com",
+            projectId: "clipboard-714b7",
+            storageBucket: "clipboard-714b7.firebasestorage.app",
+            messagingSenderId: "715271588279",
+            appId: "1:715271588279:web:1d0c0dd87916f8f0bb8032"
+        };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'nebula-default';
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const IMGBB_KEY = "23e8da576e21e4b42f00618856f4285c";
+
+        let currentRoom = null;
+        let unsubscribe = null;
+        let currentUser = null;
+
+        // Clipboard helper for iframe environment
+        window.copyToClipboard = (text) => {
+            try {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                textArea.style.top = "0";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                const successful = document.execCommand('copy');
+                document.body.removeChild(textArea);
+                return successful;
+            } catch (err) {
+                console.error('Copy failed:', err);
+                return false;
+            }
+        };
+
+        async function authenticate() { 
+            try {
+                await signInAnonymously(auth);
+            } catch (e) {
+                console.error("Auth Error", e);
+                showToast("AUTH_CONNECTION_FAIL", "error");
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => { 
+            currentUser = user; 
+            document.getElementById('auth-status').classList.toggle('active', !!user);
+        });
+
+        window.createRoom = () => window.joinRoom(Math.random().toString(36).substr(2, 6).toUpperCase());
+
+        window.joinRoom = (code) => {
+            const inputVal = document.getElementById('join-code-input').value;
+            currentRoom = code || (inputVal ? inputVal.trim().toUpperCase() : null);
+            
+            if (!currentRoom) return showToast("INVALID CODE", "error");
+            
+            document.getElementById('lobby').classList.add('hidden');
+            document.getElementById('room-dashboard').classList.remove('hidden');
+            document.getElementById('active-room-header').classList.remove('hidden');
+            document.getElementById('room-controls').classList.add('hidden');
+            document.getElementById('display-room-code').innerText = currentRoom;
+            
+            listenToRoom();
+            showToast(`FREQUENCY_${currentRoom}_ENGAGED`, "success");
+        };
+
+        window.leaveRoom = () => {
+            if (unsubscribe) unsubscribe();
+            currentRoom = null;
+            document.getElementById('lobby').classList.remove('hidden');
+            document.getElementById('room-dashboard').classList.add('hidden');
+            document.getElementById('room-controls').classList.remove('hidden');
+            document.getElementById('active-room-header').classList.add('hidden');
+            document.getElementById('content-feed').innerHTML = '';
+            showToast("SESSION_TERMINATED", "info");
+        };
+
+        function listenToRoom() {
+            if (unsubscribe) unsubscribe();
+            const roomPath = `rooms_${currentRoom}`;
+            const q = collection(db, 'artifacts', appId, 'public', 'data', roomPath);
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                const feed = document.getElementById('content-feed');
+                const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                
+                feed.innerHTML = items.length ? '' : '<div class="py-40 text-center opacity-10 uppercase tracking-widest text-xs">Void Detected</div>';
+                
+                items.forEach((item, index) => renderItem(item.id, item, index));
+                if (window.lucide) window.lucide.createIcons();
+            }, (error) => {
+                console.error("Snapshot error:", error);
+                showToast("SYNC_ERROR", "error");
+            });
+        }
+
+        function renderItem(id, item, index) {
+            const feed = document.getElementById('content-feed');
+            const card = document.createElement('div');
+            card.className = "project-card";
+            const time = item.createdAt ? new Date(item.createdAt.seconds * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--';
+            
+            const contentDisplay = item.type === 'text' 
+                ? `<p class="text-xl font-medium break-words">${item.content}</p>` 
+                : `<img src="${item.content}" class="w-full rounded-3xl cursor-pointer hover:opacity-90 transition-opacity" onclick="window.open('${item.content}', '_blank')">`;
+
+            card.innerHTML = `
+                <div class="bg-[#121212] border border-white/5 p-8 rounded-[40px] shadow-2xl space-y-6">
+                    <div class="flex justify-between items-center font-exa uppercase text-[9px] tracking-widest text-white/30">
+                        <span>0${index + 1} / ${item.type}</span>
+                        <div class="flex gap-4">
+                            <span>${time}</span>
+                            <button onclick="window.copyToClipboard('${item.content}'); showToast('COPIED', 'success')">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="window.deleteItem('${id}')" class="hover:text-red-500">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="min-h-[100px] flex items-center">
+                        ${contentDisplay}
+                    </div>
+                </div>`;
+            feed.appendChild(card);
+        }
+
+        window.broadcastText = async () => {
+            const content = document.getElementById('text-input').value.trim();
+            if (!content || !currentRoom) return;
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoom}`), {
+                    type: 'text', content, userId: currentUser?.uid, createdAt: serverTimestamp()
+                });
+                document.getElementById('text-input').value = '';
+                showToast("BROADCASTED", "success");
+            } catch (e) {
+                showToast("SYNC_FAILED", "error");
+            }
+        };
+
+        async function processImage(file) {
+            if (!currentRoom) return showToast("JOIN_ROOM_FIRST", "error");
+            showToast("UPLOADING_TO_CLOUD...", "info");
+            const formData = new FormData();
+            formData.append('image', file);
+            try {
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.success) {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoom}`), {
+                        type: 'image', content: data.data.url, userId: currentUser?.uid, createdAt: serverTimestamp()
+                    });
+                    showToast("SYNC_COMPLETE", "success");
+                }
+            } catch (e) { showToast("SYNC_FAILED", "error"); }
+        }
+
+        window.deleteItem = async (id) => { 
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoom}`, id)); 
+                showToast("PURGED", "info");
+            } catch (e) {
+                showToast("DELETE_FAILED", "error");
+            }
+        };
+
+        window.copyInviteLink = () => {
+            const inviteUrl = window.location.href.split('?')[0] + "?r=" + currentRoom;
+            if (window.copyToClipboard(inviteUrl)) {
+                showToast("LINK_COPIED", "success");
+            }
+        };
+        
+        window.addEventListener('paste', (e) => {
+            const file = e.clipboardData.items[0]?.getAsFile();
+            if (file && file.type.startsWith('image/')) processImage(file);
+        });
+
+        const fileInput = document.getElementById('file-input');
+        document.getElementById('drop-zone').onclick = () => fileInput.click();
+        fileInput.onchange = (e) => { if (e.target.files[0]) processImage(e.target.files[0]); };
+
+        function showToast(msg, type = "info") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = { success: "border-[#95F651] text-[#95F651]", error: "border-red-500 text-red-400", info: "border-white/20 text-white/60" };
+            toast.className = `px-6 py-4 rounded-full border bg-[#080808] text-[10px] font-bold uppercase tracking-[0.2em] shadow-2xl transition-all duration-300 transform translate-x-full ${styles[type]}`;
+            toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.style.transform = "translateX(0)", 10);
+            setTimeout(() => { toast.style.opacity = "0"; setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => { 
+            authenticate(); 
+            if (window.lucide) window.lucide.createIcons();
+            
+            // Auto-join if URL param exists
+            const urlParams = new URLSearchParams(window.location.search);
+            const r = urlParams.get('r');
+            if (r) {
+                setTimeout(() => window.joinRoom(r), 1000);
+            }
+        });
+    </script>
+</body>
+</html>
